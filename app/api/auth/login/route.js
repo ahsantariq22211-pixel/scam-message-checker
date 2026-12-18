@@ -47,7 +47,15 @@ export async function POST(request) {
       );
     }
 
-    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    const storedHash = user.password || user.passwordHash;
+    if (!storedHash) {
+      return NextResponse.json(
+        { error: "Invalid email or password" },
+        { status: 401 }
+      );
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, storedHash);
     if (!isPasswordValid) {
       return NextResponse.json(
         { error: "Invalid email or password" },

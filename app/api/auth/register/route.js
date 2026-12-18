@@ -2,12 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
-import User from "@/models/User";
-import {
-  createSessionToken,
-  getSessionCookieOptions,
-  SESSION_COOKIE_NAME,
-} from "@/lib/auth";
+import User, { generateNextUserId, isAdminEmail } from "@/models/User";
 
 const registerSchema = z.object({
   name: z
@@ -55,23 +50,31 @@ export async function POST(request) {
       );
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-    const user = await User.create({ name, email, passwordHash });
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const publicUserId = await generateNextUserId();
+    const role = isAdminEmail(email) ? "admin" : "user";
 
-    const token = createSessionToken(user);
-    const response = NextResponse.json(
+    const user = await User.create({
+      userId: publicUserId,
+      name,
+      email,
+      password: hashedPassword,
+      role,
+      provider: "credentials",
+    });
+
+    return NextResponse.json(
       {
         user: {
           id: user._id.toString(),
+          userId: user.userId,
           name: user.name,
           email: user.email,
+          role: user.role,
         },
       },
       { status: 201 }
     );
-
-    response.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions());
-    return response;
   } catch (error) {
     if (error?.code === 11000) {
       return NextResponse.json(
