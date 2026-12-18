@@ -7,6 +7,8 @@ import { askModelForJSON } from "@/lib/ai";
 import { buildScamPrompt } from "@/lib/prompts";
 import Check from "@/models/Check";
 
+export const dynamic = "force-dynamic";
+
 const checkInputSchema = z.object({
   message: z
     .string()
@@ -14,7 +16,6 @@ const checkInputSchema = z.object({
     .min(10, "Message must be at least 10 characters long")
     .max(3000, "Message must be at most 3000 characters long"),
   language: z.enum(["en", "roman-urdu"]).optional().default("en"),
-  save: z.boolean().optional().default(true),
 });
 
 const aiResultSchema = z.object({
@@ -62,6 +63,13 @@ function normalizeCheck(doc) {
 export async function GET(request) {
   try {
     const session = await getAuthSession();
+    if (!session?.user?.id || !mongoose.Types.ObjectId.isValid(session.user.id)) {
+      return NextResponse.json(
+        { error: "Unauthorized. Please sign in first." },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const q = (searchParams.get("q") || "").trim();
     const risk = (searchParams.get("risk") || "all").trim().toLowerCase();
@@ -72,10 +80,7 @@ export async function GET(request) {
 
     await connectDB();
 
-    const baseFilter =
-      session?.user?.id && mongoose.Types.ObjectId.isValid(session.user.id)
-        ? { userId: new mongoose.Types.ObjectId(session.user.id) }
-        : { userId: { $exists: false } };
+    const baseFilter = { userId: new mongoose.Types.ObjectId(session.user.id) };
 
     const listFilter = { ...baseFilter };
     if (["low", "medium", "high"].includes(risk)) {
@@ -132,6 +137,12 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const session = await getAuthSession();
+    if (!session?.user?.id || !mongoose.Types.ObjectId.isValid(session.user.id)) {
+      return NextResponse.json(
+        { error: "Unauthorized. Please sign in to check messages." },
+        { status: 401 }
+      );
+    }
 
     let body;
     try {
@@ -148,7 +159,7 @@ export async function POST(request) {
       );
     }
 
-    const { message, language, save } = parsedInput.data;
+    const { message, language } = parsedInput.data;
 
     let rawAiResult;
     try {
@@ -177,41 +188,19 @@ export async function POST(request) {
         ? parsedAi.data.riskScore
         : defaultScoreForRisk(parsedAi.data.riskLevel);
 
-    if (!save) {
-      return NextResponse.json(
-        {
-          _id: `temp-${Date.now()}`,
-          message,
-          riskLevel: parsedAi.data.riskLevel,
-          riskScore,
-          language,
-          reasons: parsedAi.data.reasons,
-          advice: parsedAi.data.advice,
-          createdAt: new Date().toISOString(),
-          saved: false,
-        },
-        { status: 200 }
-      );
-    }
-
     await connectDB();
 
-    const docPayload = {
+    const savedCheck = await Check.create({
+      userId: new mongoose.Types.ObjectId(session.user.id),
+      userPublicId: session.user.userId || undefined,
+      userEmail: session.user.email || undefined,
       message,
       riskLevel: parsedAi.data.riskLevel,
       riskScore,
       language,
       reasons: parsedAi.data.reasons,
       advice: parsedAi.data.advice,
-    };
-
-    if (session?.user?.id && mongoose.Types.ObjectId.isValid(session.user.id)) {
-      docPayload.userId = new mongoose.Types.ObjectId(session.user.id);
-      docPayload.userPublicId = session.user.userId || undefined;
-      docPayload.userEmail = session.user.email || undefined;
-    }
-
-    const savedCheck = await Check.create(docPayload);
+    });
 
     return NextResponse.json(
       { ...normalizeCheck(savedCheck.toObject()), saved: true },

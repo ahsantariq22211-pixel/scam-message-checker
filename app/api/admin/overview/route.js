@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { getAuthSession } from "@/lib/authOptions";
+import { getAuthSession, isSessionAdmin } from "@/lib/authOptions";
 import User from "@/models/User";
 import Check from "@/models/Check";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -10,8 +12,11 @@ export async function GET() {
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (session.user.role !== "admin") {
-      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    if (!isSessionAdmin(session)) {
+      return NextResponse.json(
+        { error: "Forbidden: Admin access required" },
+        { status: 403 }
+      );
     }
 
     await connectDB();

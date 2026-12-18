@@ -5,6 +5,8 @@ import { connectDB } from "@/lib/db";
 import { getAuthSession } from "@/lib/authOptions";
 import User, { generateNextUserId } from "@/models/User";
 
+export const dynamic = "force-dynamic";
+
 const settingsSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
   preferences: z

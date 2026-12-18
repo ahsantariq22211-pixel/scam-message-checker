@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { getAuthSession } from "@/lib/authOptions";
+import { getAuthSession, isSessionAdmin } from "@/lib/authOptions";
 import Check from "@/models/Check";
+
+export const dynamic = "force-dynamic";
 
 export async function DELETE(_request, context) {
   try {
@@ -25,7 +27,7 @@ export async function DELETE(_request, context) {
 
     const isOwner =
       existing.userId && existing.userId.toString() === session.user.id;
-    const isAdmin = session.user.role === "admin";
+    const isAdmin = isSessionAdmin(session);
 
     if (!isOwner && !isAdmin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

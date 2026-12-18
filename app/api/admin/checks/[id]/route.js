@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
-import { getAuthSession } from "@/lib/authOptions";
+import { getAuthSession, isSessionAdmin } from "@/lib/authOptions";
 import Check from "@/models/Check";
+
+export const dynamic = "force-dynamic";
 
 export async function DELETE(_request, context) {
   try {
@@ -10,8 +12,11 @@ export async function DELETE(_request, context) {
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (session.user.role !== "admin") {
-      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    if (!isSessionAdmin(session)) {
+      return NextResponse.json(
+        { error: "Forbidden: Admin access required" },
+        { status: 403 }
+      );
     }
 
     const { id } = await context.params;

@@ -15,10 +15,9 @@ import {
   Menu,
   X,
   LogOut,
-  LogIn,
-  UserPlus,
   Crown,
   User,
+  Loader2,
 } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 
@@ -49,7 +48,7 @@ export default function AppShell({ children }) {
     return (
       <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
         <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
+          <Link href="/login" className="flex items-center gap-2.5 group">
             <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-600/20 group-hover:scale-105 transition-transform">
               <Radar className="w-5 h-5" />
             </div>
@@ -73,6 +72,15 @@ export default function AppShell({ children }) {
         <main className="flex-1 flex items-center justify-center px-4 py-8">
           {children}
         </main>
+      </div>
+    );
+  }
+
+  if (status === "unauthenticated") {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 text-sm">
+        <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+        <span>Redirecting to sign in...</span>
       </div>
     );
   }
@@ -134,7 +142,7 @@ export default function AppShell({ children }) {
 
         {/* Sidebar Bottom User Card */}
         <div className="p-3 border-t border-slate-200/80 dark:border-slate-800/80">
-          {status === "authenticated" && session?.user ? (
+          {session?.user && (
             <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 p-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center font-bold text-sm shrink-0">
@@ -164,35 +172,12 @@ export default function AppShell({ children }) {
               </div>
               <button
                 type="button"
-                onClick={() => signOut({ callbackUrl: "/" })}
+                onClick={() => signOut({ callbackUrl: "/login" })}
                 className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Sign Out
               </button>
-            </div>
-          ) : (
-            <div className="rounded-xl bg-gradient-to-br from-indigo-50 to-violet-50 dark:from-indigo-950/50 dark:to-violet-950/40 border border-indigo-200/70 dark:border-indigo-800/50 p-3.5">
-              <p className="text-xs font-bold text-slate-900 dark:text-white">
-                Unlock Personal History
-              </p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                Sign in to sync your checks, customize language, and search history.
-              </p>
-              <div className="mt-3 flex gap-2">
-                <Link
-                  href="/login"
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 transition-colors"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  href="/register"
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-slate-800 transition-colors"
-                >
-                  Sign Up
-                </Link>
-              </div>
             </div>
           )}
         </div>
@@ -256,38 +241,21 @@ export default function AppShell({ children }) {
                 );
               })}
             </nav>
-            <div className="p-3 border-t border-slate-200 dark:border-slate-800">
-              {status === "authenticated" && session?.user ? (
+            {session?.user && (
+              <div className="p-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    signOut({ callbackUrl: "/" });
+                    signOut({ callbackUrl: "/login" });
                   }}
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   Sign Out ({session.user.name})
                 </button>
-              ) : (
-                <div className="flex gap-2">
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 text-center rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white"
-                  >
-                    Sign In
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex-1 text-center rounded-xl border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-semibold"
-                  >
-                    Register
-                  </Link>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -333,7 +301,7 @@ export default function AppShell({ children }) {
               )}
             </button>
 
-            {status === "authenticated" && session?.user ? (
+            {session?.user && (
               <Link
                 href="/settings"
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors max-w-[200px]"
@@ -348,23 +316,6 @@ export default function AppShell({ children }) {
                   </span>
                 )}
               </Link>
-            ) : (
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <LogIn className="w-3.5 h-3.5" />
-                  Sign In
-                </Link>
-                <Link
-                  href="/register"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Get Started
-                </Link>
-              </div>
             )}
           </div>
         </header>
