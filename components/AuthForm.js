@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { signIn, getProviders } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
+import { signIn, getProviders, getSession } from "next-auth/react";
 import { Radar, User, Mail, Lock, Loader2, AlertCircle } from "lucide-react";
 
 function GoogleIcon() {
@@ -28,10 +28,24 @@ function GoogleIcon() {
   );
 }
 
+function formatSignInError(errCode) {
+  if (!errCode) return "Sign-in failed. Please try again.";
+  if (errCode === "CredentialsSignin") {
+    return "Invalid email or password. Please check your credentials and try again.";
+  }
+  if (errCode === "OAuthAccountNotLinked") {
+    return "This email is already registered with a different sign-in method.";
+  }
+  if (errCode === "Configuration") {
+    return "Authentication is misconfigured on the server. Check NEXTAUTH_SECRET and NEXTAUTH_URL.";
+  }
+  return errCode;
+}
+
 export default function AuthForm({ initialMode = "login" }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
+  const explicitCallback = searchParams.get("callbackUrl");
+  const callbackUrl = explicitCallback || "/";
   const oauthError = searchParams.get("error");
 
   const [mode, setMode] = useState(
@@ -41,9 +55,7 @@ export default function AuthForm({ initialMode = "login" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(
-    oauthError
-      ? "Google sign-in could not be completed. Please try again or use Email & Password."
-      : ""
+    oauthError ? formatSignInError(oauthError) : ""
   );
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -83,6 +95,23 @@ export default function AuthForm({ initialMode = "login" }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const trimmedName = name.trim();
+
+    if (!normalizedEmail) {
+      setError("Please enter your email address.");
+      return;
+    }
+    if (mode === "register" && trimmedName.length < 2) {
+      setError("Name must be at least 2 characters.");
+      return;
+    }
+    if (mode === "register" && password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -90,7 +119,11 @@ export default function AuthForm({ initialMode = "login" }) {
         const res = await fetch("/api/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({
+            name: trimmedName,
+            email: normalizedEmail,
+            password,
+          }),
         });
 
         const data = await res.json().catch(() => ({}));
@@ -101,19 +134,27 @@ export default function AuthForm({ initialMode = "login" }) {
       }
 
       const result = await signIn("credentials", {
-        email,
+        email: normalizedEmail,
         password,
         redirect: false,
         callbackUrl,
       });
 
-      if (result?.error) {
-        setError(result.error);
+      if (!result || result.error || !result.ok) {
+        setError(formatSignInError(result?.error));
         return;
       }
 
-      router.push(callbackUrl);
-      router.refresh();
+      const freshSession = await getSession();
+      const isAdmin = freshSession?.user?.role === "admin";
+      const destination =
+        explicitCallback && explicitCallback.startsWith("/")
+          ? explicitCallback
+          : isAdmin
+            ? "/admin"
+            : "/";
+
+      window.location.assign(destination);
     } catch {
       setError("Network error. Please check your connection and try again.");
     } finally {

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function DELETE(_request, context) {
   try {
     const session = await getAuthSession();
-    if (!session?.user?.id) {
+    if (!session?.user?.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     if (!isSessionAdmin(session)) {

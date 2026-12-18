@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { connectDB } from "@/lib/db";
-import User, { generateNextUserId, isAdminEmail } from "@/models/User";
+import User, {
+  generateNextUserId,
+  getAdminEmail,
+  isAdminEmail,
+} from "@/models/User";
+
+export const dynamic = "force-dynamic";
 
 const registerSchema = z.object({
   name: z
@@ -27,37 +33,57 @@ export async function POST(request) {
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid request body. Please try again." },
+        { status: 400 }
+      );
     }
 
-    const parsed = registerSchema.safeParse(body);
+    const sanitizedBody = {
+      name: typeof body?.name === "string" ? body.name.trim() : "",
+      email:
+        typeof body?.email === "string"
+          ? body.email.trim().toLowerCase()
+          : "",
+      password: typeof body?.password === "string" ? body.password : "",
+    };
+
+    const parsed = registerSchema.safeParse(sanitizedBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid registration details" },
+        {
+          error:
+            parsed.error.issues[0]?.message || "Invalid registration details",
+        },
         { status: 400 }
       );
     }
 
     const { name, email, password } = parsed.data;
+    const normalizedEmail = email.trim().toLowerCase();
 
     await connectDB();
 
-    const existingUser = await User.findOne({ email }).lean();
+    const existingUser = await User.findOne({ email: normalizedEmail }).lean();
     if (existingUser) {
       return NextResponse.json(
-        { error: "An account with this email already exists" },
+        { error: "An account with this email already exists. Please sign in instead." },
         { status: 409 }
       );
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const publicUserId = await generateNextUserId();
-    const role = isAdminEmail(email) ? "admin" : "user";
+    const adminEmail = getAdminEmail();
+    const role =
+      normalizedEmail === adminEmail || isAdminEmail(normalizedEmail)
+        ? "admin"
+        : "user";
 
     const user = await User.create({
       userId: publicUserId,
       name,
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
       role,
       provider: "credentials",
@@ -78,15 +104,19 @@ export async function POST(request) {
   } catch (error) {
     if (error?.code === 11000) {
       return NextResponse.json(
-        { error: "An account with this email already exists" },
+        { error: "An account with this email already exists. Please sign in instead." },
         { status: 409 }
       );
     }
-    console.error("Register error:", error);
-    const errorMessage =
-      process.env.NODE_ENV !== "production" && error?.message
-        ? `Failed to register: ${error.message}`
-        : "Failed to register account. Please try again.";
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    console.error("[FraudRadar Register] Error:", error);
+    const readableMessage =
+      error?.message &&
+      (error.message.includes("MONGODB_URI") ||
+        error.message.includes("Database"))
+        ? error.message
+        : process.env.NODE_ENV !== "production" && error?.message
+          ? `Failed to register: ${error.message}`
+          : "Could not create your account right now. Please try again in a moment.";
+    return NextResponse.json({ error: readableMessage }, { status: 500 });
   }
 }

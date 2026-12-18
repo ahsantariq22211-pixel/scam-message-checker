@@ -1,8 +1,10 @@
 import mongoose from "mongoose";
 
+export const DEFAULT_ADMIN_EMAIL = "ahsantariq22211@gmail.com";
+
 const CounterSchema = new mongoose.Schema({
   _id: { type: String, required: true },
-  seq: { type: Number, default: 1000 },
+  seq: { type: Number },
 });
 
 const Counter =
@@ -76,12 +78,15 @@ const UserSchema = new mongoose.Schema(
 
 const User = mongoose.models.User || mongoose.model("User", UserSchema);
 
+export function getAdminEmail() {
+  return (process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
+}
+
 export function isAdminEmail(email) {
   if (!email) return false;
-  const adminEnv = (process.env.ADMIN_EMAIL || "").trim();
-  if (!adminEnv) return false;
+  const adminEmail = getAdminEmail();
   const normalized = email.trim().toLowerCase();
-  const allowed = adminEnv
+  const allowed = adminEmail
     .split(",")
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
@@ -89,18 +94,23 @@ export function isAdminEmail(email) {
 }
 
 export async function generateNextUserId() {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const counter = await Counter.findOneAndUpdate(
-      { _id: "fraudradar_user_id" },
-      { $inc: { seq: 1 } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
-    );
-    const num = counter.seq < 1001 ? 1000 + counter.seq : counter.seq;
-    const candidate = `FR-${num}`;
-    const exists = await User.exists({ userId: candidate });
-    if (!exists) {
-      return candidate;
+  try {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const counter = await Counter.findOneAndUpdate(
+        { _id: "fraudradar_user_id" },
+        { $inc: { seq: 1 } },
+        { returnDocument: "after", upsert: true }
+      );
+      const seqVal = typeof counter?.seq === "number" ? counter.seq : 1;
+      const num = seqVal < 1001 ? 1000 + seqVal : seqVal;
+      const candidate = `FR-${num}`;
+      const exists = await User.exists({ userId: candidate });
+      if (!exists) {
+        return candidate;
+      }
     }
+  } catch (err) {
+    console.error("[FraudRadar User] generateNextUserId counter fallback:", err);
   }
   return `FR-${Date.now().toString().slice(-6)}`;
 }
