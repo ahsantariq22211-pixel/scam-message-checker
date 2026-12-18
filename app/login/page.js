@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   const session = await getAuthSession();
-  if (session?.user?.id && session?.user?.email) {
+  if (session?.user?.email) {
     redirect("/");
   }
 

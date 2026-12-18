@@ -36,6 +36,15 @@ function formatSignInError(errCode) {
   if (errCode === "OAuthAccountNotLinked") {
     return "This email is already registered with a different sign-in method.";
   }
+  if (errCode === "OAuthCallback" || errCode === "Callback") {
+    return "Google sign-in callback failed. Check NEXTAUTH_URL, GOOGLE_CLIENT_ID/SECRET, and Authorized redirect URI in Google Cloud Console.";
+  }
+  if (errCode === "OAuthSignin") {
+    return "Could not start Google sign-in. Verify GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel settings.";
+  }
+  if (errCode === "AccessDenied") {
+    return "Sign-in was denied. Please try again or use Email & Password.";
+  }
   if (errCode === "Configuration") {
     return "Authentication is misconfigured on the server. Check NEXTAUTH_SECRET and NEXTAUTH_URL.";
   }

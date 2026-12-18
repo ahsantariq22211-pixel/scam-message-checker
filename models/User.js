@@ -22,7 +22,7 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: [true, "Name is required"],
       trim: true,
-      minlength: 2,
+      minlength: 1,
       maxlength: 80,
     },
     email: {
