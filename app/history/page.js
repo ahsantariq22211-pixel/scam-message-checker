@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export default async function HistoryPage() {
   const session = await getAuthSession();
 
-  if (!session?.user) {
+  if (!session?.user?.email) {
     redirect("/login?callbackUrl=/history");
   }
 

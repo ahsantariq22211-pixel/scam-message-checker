@@ -1,8 +1,22 @@
 import NextAuth from "next-auth";
-import { authOptions } from "@/lib/authOptions";
+import { NextResponse } from "next/server";
+import { authOptions, getAuthSecret } from "@/lib/authOptions";
 
 export const dynamic = "force-dynamic";
 
 const handler = NextAuth(authOptions);
 
-export { handler as GET, handler as POST };
+async function safeHandler(request, context) {
+  if (!getAuthSecret() && process.env.NODE_ENV === "production") {
+    console.error(
+      "[FraudRadar NextAuth] Missing NEXTAUTH_SECRET environment variable."
+    );
+    return NextResponse.json(
+      { error: "Authentication service is misconfigured: NEXTAUTH_SECRET is missing." },
+      { status: 500 }
+    );
+  }
+  return handler(request, context);
+}
+
+export { safeHandler as GET, safeHandler as POST };
